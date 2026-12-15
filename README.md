@@ -11,12 +11,13 @@ d'organisations par un modèle de langue qui tourne sur la machine, via
 
 **En bref**
 
-- **Mesuré** sur 14 documents fictifs annotés à la main (209 données
-  personnelles), dont 8 documents de contrôle versés avant d'être mesurés.
-  Règles et modèle (mistral 7B) ensemble masquent 82 à 85 % des données du
-  premier contrôle, avant les corrections qu'il a inspirées, et 96,3 %
-  (52 sur 54) du second, écrit ensuite et mesuré une seule fois ; les
-  règles seules, la moitié. Environ 3 secondes par page sur une RTX 3080.
+- **Mesuré** sur 20 documents fictifs annotés à la main (374 données
+  personnelles), dont 14 documents de contrôle versés avant d'être mesurés.
+  Règles et modèle (mistral 7B) ensemble masquent 90,3 % (149 sur 165) des
+  données du dernier contrôle, le plus difficile, mesuré une seule fois ;
+  les règles seules, la moitié. Sur le contrôle précédent : 96,3 % (52 sur
+  54). Environ 3 secondes par page sur une RTX 3080, 5 pour les documents
+  les plus chargés.
 - **Lancer** : `pip install -e ".[pdf]"`, `ollama pull mistral`, puis
   `pseudonymiser traiter courrier.txt` (texte pseudonymisé et table de
   correspondance) ; `--sans-llm` fonctionne sans modèle ni carte graphique
@@ -106,7 +107,8 @@ raison pour laquelle une relecture reste nécessaire.
         │
         ├──► Règles (regles.py)                    déterministes, vérifiables
         │      NIR avec clé, IBAN (mod 97), courriels, téléphones, dates,
-        │      adresses et compléments, identifiants (IPP, RPPS, matricule…),
+        │      adresses et compléments, identifiants (IPP, RPPS, matricule,
+        │      numéro de dossier, de contrat, de compteur…), immatriculations,
         │      champs « Nom : » / « Prénom : »
         │
         ├──► Modèle local (llm.py)                 Ollama, 127.0.0.1:11434
@@ -174,12 +176,14 @@ Les mesures portent sur des documents fictifs annotés à la main (voir
   personnelles (une civilité masquée avec le nom est tolérée). Un masquage
   inutile gêne la lecture mais ne fait courir aucun risque.
 
-Trois corpus : `developpement/` (6 documents, 95 occurrences) a servi à
+Quatre corpus : `developpement/` (6 documents, 95 occurrences) a servi à
 mettre au point les règles et les garde-fous ; ses chiffres sont donc
 optimistes. `controle/` (4 documents, 60 occurrences) a été écrit et versé
 après le gel du code (commit `7609643`), puis mesuré ; des corrections en
 ont été tirées. `controle-2/` (4 documents, 54 occurrences), écrit après
-ces corrections, en donne une mesure indépendante.
+ces corrections, en donne une mesure indépendante. `controle-3/`
+(6 documents, 165 occurrences dont 27 identifiants), plus long et plus
+chargé, mesure la reconnaissance des numéros de dossier.
 
 ### Code actuel
 
@@ -237,6 +241,47 @@ confirme sur ces documents nouveaux. Deux fuites :
   avec les règles seules, le second contrôle passe à 51,9 %, sans
   changement sur les deux autres corpus. Le tableau ci-dessus est celui
   d'avant cette correction.
+
+### Troisième contrôle : numéros de dossier
+
+Les numéros de dossier n'ont pas de forme fixe (« PC 034 172 26 T0158 »,
+« CL-7740219 », « 14 592 038 471 265 ») : les règles n'en connaissaient que
+quelques libellés, et le modèle, à qui l'on ne demande que des noms, les
+laissait passer ou les masquait par hasard. Les règles reconnaissent
+maintenant un numéro à ce qui l'annonce (« n° », « numéro » ou « référence »,
+même à quelques mots de distance), quelle que soit sa forme, ainsi que les
+codes d'urbanisme, les immatriculations et les suites de lettres et de
+chiffres liées par des tirets. Un numéro de formulaire, d'article de loi ou
+de téléphone national (3919) n'en est pas un.
+
+Six documents nouveaux (recours contre un permis, constat de dépôt sauvage,
+demande de logement social, fiche de suivi scolaire, courrier à un
+fournisseur d'énergie, échange de courriels entre services), écrits par un
+agent d'IA qui ne connaissait pas les règles, versés après elles et avant
+toute mesure (commit `0c82d8a`). Ancienne et nouvelle version mesurées une
+seule fois chacune, modèle rechargé :
+
+| Configuration | Identifiants masqués | Rappel (165 occurrences) | Précision |
+|---|---|---|---|
+| Règles seules, avant | 4/27 | 39,4 % | 98,5 % |
+| Règles seules, après | 22/27 | 50,3 % | 98,8 % |
+| Règles + mistral 7B, avant | 18/27 | 86,1 % (142) | 88,0 % |
+| **Règles + mistral 7B, après** | **25/27** | **90,3 %** (149) | **90,3 %** |
+
+- **Les numéros sont désormais presque tous masqués.** Avant, 5 des 18 ne
+  l'étaient que par le modèle, avec leur libellé et sous une autre étiquette
+  (« [ORGANISATION_4] » pour « Contrat n° 8830-5521-07 ») ; il en reste 2.
+  Deux numéros fuient encore : un recommandé (« 1A 204 556 3318 7 ») et un
+  identifiant d'élève (« 0874129535K »).
+- **Les noms de personnes sont le point faible** : 10 oublis sur 59, dont
+  des formes à initiale (« Y. Bouzid ») et un nom écrit avec puis sans tréma
+  (« Bensaïd », « Bensaid »). Ce sont des oublis du modèle ; les règles ne
+  cherchent pas les noms.
+- **La précision est plus basse que sur les corpus précédents** (90 % au
+  lieu de 96 à 100 %) : le modèle masque comme des organisations deux noms
+  de services, trois médicaments, deux sigles, un modèle de voiture.
+- Les trois autres corpus donnent les mêmes chiffres qu'avant avec les
+  règles seules.
 
 **Variabilité.** Même à température 0, les réponses du modèle varient
 légèrement d'un passage à l'autre : sur le contrôle, le premier passage
@@ -381,11 +426,11 @@ python -m pip install -e ".[dev]"
 python -m pytest --cov
 ```
 
-50 tests, sans GPU ni Ollama : un faux client remplace le modèle, et le
+58 tests, sans GPU ni Ollama : un faux client remplace le modèle, et le
 contrat avec Ollama (schéma JSON, température, contenu de la requête) est
 vérifié sur une réponse simulée. La CI (Python 3.10 à 3.13) exécute aussi
 une analyse statique (pyflakes), une vérification des types (mypy) et exige
-au moins 85 % de couverture (88 % aujourd'hui).
+au moins 85 % de couverture (89 % aujourd'hui).
 
 ## Projets liés
 
