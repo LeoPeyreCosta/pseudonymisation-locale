@@ -160,9 +160,10 @@ _LIBELLE_NUMERO = re.compile(
 )
 # Codes d'urbanisme : permis de construire, déclaration préalable, permis
 # d'aménager ou de démolir, certificat d'urbanisme, autorisation de travaux,
-# suivis du département, de la commune, de l'année et d'un numéro d'ordre.
+# suivis du département (sur trois chiffres, ou deux quand l'usager oublie le
+# zéro), de la commune, de l'année et d'un numéro d'ordre.
 _URBANISME = re.compile(
-    r"(?<!\w)(?:PC|DP|PA|PD|CU|AT)[ -]?(?:\d{3}|2[AB]\d)[ -]?\d{3}[ -]?\d{2}[ -]?[A-Z]?\d{4,5}(?:[ -]?M\d{1,2})?(?!\w)"
+    r"(?<!\w)(?:PC|DP|PA|PD|CU|AT)[ -]?(?:\d{2,3}|2[AB]\d?)[ -]?\d{3}[ -]?\d{2}[ -]?[A-Z]?\d{4,5}(?:[ -]?M\d{1,2})?(?!\w)"
 )
 _IMMATRICULATION = re.compile(r"(?<![\w-])[A-HJ-NP-TV-Z]{2}[- ]?\d{3}[- ]?[A-HJ-NP-TV-Z]{2}(?![\w-])")
 # Référence reconnue à sa seule forme : lettres et chiffres liés par des

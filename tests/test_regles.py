@@ -106,6 +106,7 @@ def test_identifiant_avec_organisme():
 def test_numeros_de_dossier_de_forme_libre():
     for numero, texte in [
         ("PC 034 172 26 A0045", "Mon permis PC 034 172 26 A0045 est en attente."),
+        ("PC 08126 26 C0017", "Le dossier PC 08126 26 C0017 est complet."),
         ("030 0126 00457 R", "Demande de logement (numéro unique 030 0126 00457 R)."),
         ("30-MRX-004871", "Le numéro inscrit sur le bac : 30-MRX-004871."),
         ("FAM-2026-0815", "Mon dossier famille FAM-2026-0815 est incomplet."),
