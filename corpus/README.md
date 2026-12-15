@@ -17,13 +17,14 @@ l'outil masque et ce qu'il laisse passer.
 
 Ne déposez jamais de document réel dans ce dossier.
 
-## Trois sous-corpus
+## Quatre sous-corpus
 
 | Dossier | Documents | Occurrences annotées | Rôle |
 |---|---:|---:|---|
 | `developpement/` | 6 | 95 | mise au point des règles et du filtrage des propositions du modèle |
 | `controle/` | 4 | 60 | premier contrôle : écrit après le gel du code ; des corrections en ont été tirées |
 | `controle-2/` | 4 | 54 | second contrôle : écrit après ces corrections, évalué une seule fois |
+| `controle-3/` | 6 | 165 | troisième contrôle : écrit après l'ajout des numéros de dossier de forme libre, pour les éprouver |
 
 Les chiffres obtenus sur `developpement/` sont optimistes par construction :
 les erreurs qu'on y a vues ont été corrigées. Le premier contrôle a été versé
@@ -33,6 +34,13 @@ cette raison, avec des genres de documents absents des deux autres (courriel
 d'un parent, visite d'un service de soins à domicile, signalement d'un
 bailleur social, attestation d'employeur) ; il a été versé avant d'être
 mesuré, et n'a servi à aucune correction. L'historique git montre l'ordre.
+
+Le troisième contrôle a été rédigé sans connaître le code ni ses erreurs, une
+fois les nouvelles règles figées. Il porte volontairement beaucoup de numéros
+personnels (27 : dossier, permis, client, compteur, matricule, plaque), et
+une quarantaine de mentions publiques ou sans rapport avec une personne
+(articles de loi, formulaire, norme, montants), qui doivent rester visibles. Versé avant d'être
+mesuré, lui aussi.
 
 Les corpus restent très petits et sont écrits par l'auteur de l'outil : ils
 permettent de repérer des erreurs et de comparer des réglages, pas
