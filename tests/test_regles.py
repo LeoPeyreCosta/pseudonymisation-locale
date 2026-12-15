@@ -103,6 +103,33 @@ def test_identifiant_avec_organisme():
     assert [(e.type, e.texte) for e in entites] == [("IDENTIFIANT", "4417820")]
 
 
+def test_numeros_de_dossier_de_forme_libre():
+    for numero, texte in [
+        ("PC 034 172 26 A0045", "Mon permis PC 034 172 26 A0045 est en attente."),
+        ("030 0126 00457 R", "Demande de logement (numéro unique 030 0126 00457 R)."),
+        ("30-MRX-004871", "Le numéro inscrit sur le bac : 30-MRX-004871."),
+        ("FAM-2026-0815", "Mon dossier famille FAM-2026-0815 est incomplet."),
+        ("2847193", "Mon numéro d'allocataire CAF est 2847193."),
+        ("RES 2026 4471", "Réservation de salle, référence RES 2026 4471."),
+        ("AB-123-CD", "Ma voiture AB-123-CD a été enlevée."),
+    ]:
+        identifiants = [e.texte for e in detecter_par_regles(texte) if e.type == "IDENTIFIANT"]
+        assert identifiants == [numero], texte
+
+
+def test_numeros_publics_laisses_visibles():
+    for texte in [
+        "La loi n° 2016-1547 du code civil", "Le formulaire cerfa n° 15646*01", "L'article L2121-29 du code",
+        "La décision n°2024-1110", "Le bus n° 12 passe à 14-16 h", "Le Covid-19", "Appelez le numéro 3919",
+        "Numéro vert 0800 600 209", "La référence est de 12500 €", "L'année scolaire 2026-2027",
+    ]:
+        assert not [e for e in detecter_par_regles(texte) if e.type == "IDENTIFIANT"], texte
+
+
+def test_fin_de_numero_pas_prise_pour_une_ville():
+    assert not [e for e in detecter_par_regles("Numéro 030 0126 00457 R. R au dos.") if e.type == "LIEU"]
+
+
 def test_date_sans_annee():
     t = types_et_textes("Le portage de repas s'est arrêté le 2 novembre. Retour prévu le 1er mars 2027.")
     assert {("DATE", "2 novembre"), ("DATE", "1er mars 2027")} <= t

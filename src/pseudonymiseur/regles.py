@@ -148,6 +148,37 @@ _IDENTIFIANT = re.compile(
     r"\s*[:.]?\s*(?P<valeur>[A-Z0-9][A-Z0-9/-]{3,})"
 )
 
+# Le numéro n'est pas toujours collé à son libellé (« ma demande de logement
+# social, numéro unique 030 0126 00457 R », « le permis PC 034 172 26 A0045 »),
+# et sa valeur peut être écrite en groupes séparés par des espaces.
+_VALEUR_GROUPEE = r"[A-Z]{0,4}\d[A-Z0-9]*(?:[ /.-][A-Z0-9]*\d[A-Z0-9]*){0,6}(?:[ -][A-Z]{1,2}(?!\w))?"
+_LIBELLE_NUMERO = re.compile(
+    rf"(?i:\b(?:n°|no\.|num[ée]ros?|num\.?|r[ée]f(?:[ée]rence)?s?\b\.?))"
+    # « numéro unique », « numéro d'allocataire CAF est », « n° de mon permis : ».
+    rf"(?:{_ESP}+(?:[a-zà-ÿ]+['’])?[A-Za-zÀ-ÿ]+){{0,5}}?{_ESP}*[:=]?{_ESP}*"
+    rf"(?P<valeur>(?:[A-Z]{{1,4}}[ -])?{_VALEUR_GROUPEE})(?!\w)"
+)
+# Codes d'urbanisme : permis de construire, déclaration préalable, permis
+# d'aménager ou de démolir, certificat d'urbanisme, autorisation de travaux,
+# suivis du département, de la commune, de l'année et d'un numéro d'ordre.
+_URBANISME = re.compile(
+    r"(?<!\w)(?:PC|DP|PA|PD|CU|AT)[ -]?(?:\d{3}|2[AB]\d)[ -]?\d{3}[ -]?\d{2}[ -]?[A-Z]?\d{4,5}(?:[ -]?M\d{1,2})?(?!\w)"
+)
+_IMMATRICULATION = re.compile(r"(?<![\w-])[A-HJ-NP-TV-Z]{2}[- ]?\d{3}[- ]?[A-HJ-NP-TV-Z]{2}(?![\w-])")
+# Référence reconnue à sa seule forme : lettres et chiffres liés par des
+# tirets ou des barres (« FAM-2026-0815 », « 30-MRX-004871 »).
+_REFERENCE = re.compile(r"(?<![\w/.-])[A-Z0-9]+(?:[-/][A-Z0-9]+){1,4}(?![\w/-])")
+# Numéros qui ne désignent personne : textes de loi, formulaires, normes, lignes.
+_NUMERO_PUBLIC = re.compile(
+    r"(?i:\b(?:lois?|d[ée]crets?|arr[êe]t[ée]s?|articles?|art\.|ordonnances?|circulaires?|directives?|r[èe]glements?"
+    r"|code|cerfa|formulaires?|notices?|d[ée]cisions?|normes?|iso|nf|en|version|lignes?|bus|tram|annexes?"
+    r"|alin[ée]as?|chapitres?|pages?)\b)[^.;:\n]{0,25}$"
+)
+_APRES_QUANTITE = re.compile(r"\s?(?:€|euros?\b|%|m²|m2\b|km\b|kg\b|ans\b|jours?\b|mois\b|heures?\b|h\b)", re.IGNORECASE)
+
+#: Numéros de téléphone nationaux, courts (3919) ou gratuits (0 800…).
+_NUMERO_NATIONAL = re.compile(r"(?:3[0-9]\d{2}|1(?:0|1)\d{1,2}|0 ?8\d{2}(?: ?\d{2,3}){2,3})")
+
 # ------------------------------------------------------- champs nominatifs
 # Formulaires : « Nom : martineau », « Prénom : kevin ». Le nom déclaré est
 # masqué partout où il réapparaît sous la même forme, même sans majuscule.
@@ -170,6 +201,33 @@ def _simple(motif: re.Pattern[str], type_: str):
 def _detecter_identifiants(texte: str) -> Iterator[Entite]:
     for m in _IDENTIFIANT.finditer(texte):
         yield Entite(m.start("valeur"), m.end("valeur"), "IDENTIFIANT", m.group("valeur"))
+
+
+def _numero_personnel(texte: str, debut: int, fin: int, chiffres_min: int) -> bool:
+    """Vrai si ``texte[debut:fin]`` a l'allure d'un numéro de dossier : assez
+    de chiffres une fois l'année mise à part, et ni un montant, ni une durée,
+    ni le numéro d'un texte officiel ou d'un formulaire."""
+    sans_annee = re.sub(r"(?<!\d)(?:19|20)\d{2}(?!\d)", "", texte[debut:fin])
+    if sum(c.isdigit() for c in sans_annee) < chiffres_min:
+        return False
+    if _APRES_QUANTITE.match(texte, fin) or _NUMERO_NATIONAL.fullmatch(texte, debut, fin):
+        return False
+    return not _NUMERO_PUBLIC.search(texte, max(0, debut - 60), debut)
+
+
+def _detecter_references(texte: str) -> Iterator[Entite]:
+    """Numéros de dossier de forme libre : annoncés par « n° », « numéro » ou
+    « référence » à quelques mots près, codes d'urbanisme, plaques, et
+    références reconnues à leur seule forme."""
+    for motif in (_URBANISME, _IMMATRICULATION):
+        for m in motif.finditer(texte):
+            yield Entite(m.start(), m.end(), "IDENTIFIANT", m.group())
+    for m in _LIBELLE_NUMERO.finditer(texte):
+        if _numero_personnel(texte, m.start("valeur"), m.end("valeur"), 4):
+            yield Entite(m.start("valeur"), m.end("valeur"), "IDENTIFIANT", m.group("valeur"))
+    for m in _REFERENCE.finditer(texte):
+        if any(c.isalpha() for c in m.group()) and _numero_personnel(texte, m.start(), m.end(), 3):
+            yield Entite(m.start(), m.end(), "IDENTIFIANT", m.group())
 
 
 def _detecter_adresses(texte: str) -> list[Entite]:
@@ -206,6 +264,8 @@ def _detecter_villes(texte: str) -> Iterator[Entite]:
     détection plus longue du modèle (« CHU de Montpellier »), qu'elles
     couperaient sinon en deux."""
     for ville in {m.group("ville") for m in _CODE_POSTAL_VILLE.finditer(texte)}:
+        if len(ville) < 2:  # « 030 0126 00457 R » : la fin d'un numéro, pas une ville
+            continue
         for m in _occurrences_exactes(texte, ville):
             yield Entite(m.start(), m.end(), "LIEU", m.group(), "propagation")
 
@@ -224,6 +284,7 @@ _DETECTEURS = (
     _simple(_DATE_CHIFFRES, "DATE"),
     _simple(_DATE_LETTRES, "DATE"),
     _detecter_identifiants,
+    _detecter_references,
     _detecter_adresses,
     _detecter_villes,
     _detecter_champs_nom,
@@ -236,4 +297,4 @@ def detecter_par_regles(texte: str) -> list[Entite]:
     entites: list[Entite] = []
     for detecteur in _DETECTEURS:
         entites.extend(detecteur(texte))
-    return entites
+    return list(dict.fromkeys(entites))  # un même numéro peut être vu par deux détecteurs
